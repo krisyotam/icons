@@ -25,6 +25,7 @@
   },
   "files": ["dist-electron", "dist"],
   "win": {
+    "signingHashAlgorithms": ["sha256"],
     "target": [
       {
         "target": "nsis",

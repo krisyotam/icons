@@ -3,6 +3,19 @@
 
 cd "$(dirname "$0")"
 
+# --curves replaces OpenSSL's default group list. Other TLS backends are not
+# accepted here because their group enforcement has not been verified.
+if ! curl_version=$(curl --disable --version) || [[ "$curl_version" != *" OpenSSL/"* ]]; then
+  echo "Imports require an OpenSSL-backed curl with TLS 1.3 and X25519MLKEM768 support." >&2
+  exit 1
+fi
+
+TLS_OPTIONS=(--tlsv1.3 --tls-max 1.3 --curves X25519MLKEM768 --proto '=https' --proto-redir '=https')
+if ! curl --disable "${TLS_OPTIONS[@]}" --version >/dev/null; then
+  echo "curl does not support the required TLS policy options." >&2
+  exit 1
+fi
+
 ICONS=(
 accessibility-icon
 airplane-icon
@@ -280,7 +293,7 @@ for icon in "${ICONS[@]}"; do
   url="https://itshover.com/r/${icon}.json"
   outfile="registry/${icon}.json"
 
-  if curl -sfL "$url" -o "$outfile" 2>/dev/null; then
+  if curl --disable "${TLS_OPTIONS[@]}" -fsSL "$url" -o "$outfile"; then
     count=$(jq '.files | length' "$outfile" 2>/dev/null)
     if [ "$count" ] && [ "$count" -gt 0 ]; then
       for i in $(seq 0 $((count - 1))); do
@@ -293,9 +306,10 @@ for icon in "${ICONS[@]}"; do
     ((SUCCESS++))
   else
     ((FAIL++))
-    echo "  FAIL: $icon"
+    echo "  FAIL: $icon (requires TLS 1.3 and X25519MLKEM768; no classical retry)" >&2
     rm -f "$outfile"
   fi
 done
 
 echo "Done: $SUCCESS succeeded, $FAIL failed out of ${#ICONS[@]} total"
+((FAIL == 0))

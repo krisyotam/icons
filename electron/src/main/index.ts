@@ -23,6 +23,8 @@ async function createMainWindow() {
     },
   })
 
+  win.webContents.session.setSSLConfig({ minVersion: 'tls1.3', maxVersion: 'tls1.3' })
+
   if (app.isPackaged) {
     win.loadFile(path.join(PROJECT_ROOT, 'dist/index.html'))
     win.removeMenu()
